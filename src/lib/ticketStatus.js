@@ -22,8 +22,7 @@ const ROLES = {
 // Matriz de transiciones permitidas (por rol).
 // Se amplió para:
 // - permitir que los agentes también puedan cancelar,
-// - permitir que los managers puedan cerrar tickets solucionados,
-// - mantener la regla extra para managers/agentes creadores.
+// - reservar el cierre manual al administrador o al solicitante original.
 const TRANSITIONS = {
   [STATES.ABIERTO]: {
     // Aceptar: abierto → en_progreso
@@ -41,8 +40,9 @@ const TRANSITIONS = {
   },
   [STATES.SOLUCIONADO]: {
     // Cerrar: solucionado → cerrado
-    // 🔑 Ahora managers también pueden cerrar directamente
-    [STATES.CERRADO]:     [ROLES.ADMIN, ROLES.MANAGER, ROLES.USER], // + auto-cierre (system)
+    // El administrador puede cerrar cualquier ticket solucionado.
+    // Los demás roles requieren ser el solicitante original (ver canTransition).
+    [STATES.CERRADO]:     [ROLES.ADMIN], // auto-cierre independiente (system)
     // Reabrir: solucionado → reabierto
     [STATES.REABIERTO]:   [ROLES.ADMIN, ROLES.MANAGER, ROLES.AGENT, ROLES.USER],
   },
@@ -82,13 +82,13 @@ function canTransition(from, to, roleRaw, ctx = {}) {
   const allowed = TRANSITIONS[from]?.[to] || [];
   if (allowed.includes(role)) return true;
 
-  // Regla extra: permitir a agent/manager cerrar si son los creadores
+  // Regla extra: permitir el cierre manual al solicitante original
   if (
     from === STATES.SOLUCIONADO &&
     to === STATES.CERRADO &&
-    (role === ROLES.MANAGER || role === ROLES.AGENT) &&
-    ctx && ctx.ticket && ctx.userId &&
-    ctx.ticket.created_by === ctx.userId
+    [ROLES.MANAGER, ROLES.AGENT, ROLES.USER].includes(role) &&
+    ctx && ctx.ticket && ctx.userId && ctx.ticket.created_by != null &&
+    String(ctx.ticket.created_by) === String(ctx.userId)
   ) {
     return true;
   }

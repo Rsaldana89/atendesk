@@ -48,7 +48,7 @@ const s   = t.status;
   <% } %>
 
   <!-- Cerrar: desde solucionado → cerrado. -->
-  <% if (s === 'solucionado' && can(['admin','manager','user'])) { %>
+  <% if (s === 'solucionado' && canClose) { %>
     <button class="btn btn-success" data-to="cerrado">Cerrar</button>
   <% } %>
 

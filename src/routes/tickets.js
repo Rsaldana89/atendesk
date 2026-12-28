@@ -785,14 +785,18 @@ router.post('/:id/transition', async (req, res) => {
     );
     if (!ticket) return res.status(404).json({ ok: false, msg: 'Ticket no encontrado' });
 
-    // Verificar acceso
-    const allowed = await canAccessTicket(pool, user, ticketId);
-    if (!allowed) return res.status(403).json({ ok: false, msg: 'No autorizado' });
-
     // Nuevo estado (normalizado a minúsculas)
     const toRaw = req.body?.to_status || '';
     const to    = String(toRaw).toLowerCase();
     const note  = (req.body?.note || '').slice(0, 500);
+
+    // El alcance de atención excluye los tickets propios de managers/agentes.
+    // Permitir únicamente su cierre autorizado desde la bandeja Solicitados.
+    const ownClose = to === STATES.CERRADO && user.id && ticket.created_by != null &&
+      String(ticket.created_by) === String(user.id) &&
+      canTransition(ticket.status, to, user.role, { ticket, userId: user.id });
+    const allowed = ownClose || await canAccessTicket(pool, user, ticketId);
+    if (!allowed) return res.status(403).json({ ok: false, msg: 'No autorizado' });
 
     // Validar transición según rol/reglas
     if (!canTransition(ticket.status, to, user.role, { ticket, userId: user.id })) {
